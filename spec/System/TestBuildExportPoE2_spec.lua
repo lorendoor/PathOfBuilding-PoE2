@@ -90,17 +90,27 @@ Implicits: 0
 		local importTab = build.importTab
 		assert.are.equal("", importTab.controls.buildPlannerBuildName.buf)
 		assert.are.equal("Build name", importTab.controls.buildPlannerBuildName.prompt)
-		assert.are.equal("Unnamed Build", importTab.controls.buildPlannerBuildName.placeholder)
+		assert.are.equal(build.buildName, importTab.controls.buildPlannerBuildName.placeholder)
 		assert.are.equal("", importTab.controls.buildPlannerAuthorName.buf)
 		assert.are.equal("Author name", importTab.controls.buildPlannerAuthorName.prompt)
 		assert.are.equal("Author", importTab.controls.buildPlannerAuthorName.placeholder)
-		assert.are.same({ name = "Unnamed Build", author = "Author", description = "", useGeneratedItemText = true }, importTab:GetBuildPlannerMetadata())
+		assert.are.same({ name = build.buildName, author = "Author", description = "", useGeneratedItemText = true }, importTab:GetBuildPlannerMetadata())
 
 		importTab.controls.buildPlannerBuildName:SetText("My Build", true)
 		importTab.controls.buildPlannerAuthorName:SetText("My Author")
 		assert.are.same({ name = "My Build", author = "My Author", description = "", useGeneratedItemText = true }, importTab:GetBuildPlannerMetadata())
 		local treeVersion = build.treeTab.specList[importTab.exportSpecIndex].treeVersion:gsub("_", ".")
 		assert.are.equal(BuildExportPoE2.DefaultDir() .. "My Build [" .. treeVersion .. "].build", importTab.controls.poe2ExportPath.buf)
+	end)
+
+	it("defaults the export name to the PoB build name", function()
+		local importTab = build.importTab
+		local originalName = build.buildName
+		build.buildName = "Renamed Build"
+		assert.are.equal("Renamed Build", importTab:GetDefaultBuildPlannerName())
+		build.buildName = "~~temp~~"
+		assert.are.equal("Unnamed Build", importTab:GetDefaultBuildPlannerName())
+		build.buildName = originalName
 	end)
 
 	it("passes export options through the selected export button without serialising them", function()

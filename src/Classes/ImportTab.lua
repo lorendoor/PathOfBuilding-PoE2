@@ -366,7 +366,8 @@ function ImportTabClass:ImportTab(build)
 	self.controls.buildPlannerBuildName = new("EditControl"):EditControl({ "TOPLEFT", self.controls.poe2ExportDesc2, "BOTTOMLEFT" }, { 0, 8, 200, 20 }, nil, "Build name", nil, nil, function()
 		updateBuildPlannerPath()
 	end)
-	self.controls.buildPlannerBuildName:SetPlaceholder("Unnamed Build")
+	-- An empty name field falls back to the PoB build name; Draw keeps it in sync after renames.
+	self.controls.buildPlannerBuildName:SetPlaceholder(self:GetDefaultBuildPlannerName())
 	self.controls.buildPlannerAuthorName = new("EditControl"):EditControl({"LEFT",self.controls.buildPlannerBuildName,"RIGHT"}, {8, 0, 200, 20}, nil, "Author name", nil, nil)
 	self.controls.buildPlannerAuthorName:SetPlaceholder("Author")
 	self.controls.buildPlannerTreeLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.buildPlannerBuildName, "BOTTOMLEFT" }, { 0, 8, 0, 16 }, "^7Tree")
@@ -403,6 +404,7 @@ function ImportTabClass:ImportTab(build)
 	self.controls.poe2ExportOpenFolder = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.buildPlannerDescription, "BOTTOMLEFT" }, { 0, 36, 110, 20 }, "Open Folder", function()
 		local path = self.controls.poe2ExportPath.buf
 		local directory = path:match("^(.*[/\\])") or "."
+		BuildExportPoE2.EnsureDir(directory)
 		local err = OpenURL(directory)
 		if err then
 			main:OpenMessagePopup("Error", "Couldn't open the folder:\n" .. displayPath(directory) .. "\n\n" .. err)
@@ -478,6 +480,15 @@ function ImportTabClass:ImportTab(build)
 	-- validate the status of the api the first time
 	self:RefreshAuthStatus()
 	return self
+end
+
+-- Name used for the export when the build name field is left empty.
+function ImportTabClass:GetDefaultBuildPlannerName()
+	local name = self.build and self.build.buildName
+	if not name or name == "" or name == "~~temp~~" then
+		return "Unnamed Build"
+	end
+	return name
 end
 
 -- Metadata shared by both export buttons.
@@ -596,6 +607,13 @@ function ImportTabClass:Draw(viewPort, inputEvents)
 	self.y = viewPort.y
 	self.width = viewPort.width
 	self.height = viewPort.height
+
+	-- Follow build renames (Save As, loading a temp build) in the export name.
+	local nameControl = self.controls.buildPlannerBuildName
+	local defaultName = self:GetDefaultBuildPlannerName()
+	if nameControl and nameControl.placeholder ~= defaultName then
+		nameControl:SetPlaceholder(defaultName, nameControl.buf == "")
+	end
 
 	self:ProcessControlsInput(inputEvents, viewPort)
 

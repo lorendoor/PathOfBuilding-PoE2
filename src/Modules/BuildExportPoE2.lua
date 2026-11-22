@@ -28,11 +28,39 @@ local function treeVersionSuffix(treeVersion)
 	return treeVersion and " [" .. tostring(treeVersion):gsub("_", ".") .. "]" or ""
 end
 
-function M.DefaultDir()
-	local home = os.getenv("USERPROFILE") or (GetScriptPath() .. "/../") or ""
+-- Create a directory if it doesn't exist yet.
+local function ensureDir(dir)
+	local trimmed = dir:gsub("[/\\]+$", "")
+	if trimmed ~= "" and not NewFileSearch(trimmed, true) then
+		MakeDir(dir)
+	end
+end
+M.EnsureDir = ensureDir
+
+-- Find the user's Documents folder. GetUserPath() asks Windows for the Documents
+-- known folder, so it follows OneDrive and other redirections; %USERPROFILE%\Documents
+-- is only a fallback for when that isn't available.
+local function documentsDir()
+	if type(GetUserPath) == "function" then
+		local ok, userPath = pcall(GetUserPath)
+		if ok and type(userPath) == "string" and userPath ~= "" then
+			return userPath
+		end
+	end
+	local home = os.getenv("USERPROFILE") or (GetScriptPath() .. "/..")
 	local sep = home:find("\\") and "\\" or "/"
-	return home .. sep .. "Documents" .. sep .. "My Games" .. sep
-	     .. "Path of Exile 2" .. sep .. "BuildPlanner" .. sep
+	return home .. sep .. "Documents"
+end
+
+-- The in-game BuildPlanner folder: <Documents>\My Games\Path of Exile 2\BuildPlanner\
+local cachedDefaultDir
+function M.DefaultDir()
+	if not cachedDefaultDir then
+		local docs = documentsDir():gsub("[/\\]+$", "")
+		local sep = docs:find("\\") and "\\" or "/"
+		cachedDefaultDir = docs .. sep .. "My Games" .. sep .. "Path of Exile 2" .. sep .. "BuildPlanner" .. sep
+	end
+	return cachedDefaultDir
 end
 
 function M.BuildPath(buildName, treeVersion, path)
@@ -42,7 +70,7 @@ end
 
 function M.DisplayPath(path)
 	local defaultDir = M.DefaultDir()
-	local sep = defaultDir:find("\\") and "\\" or "/"
+	local sep = defaultDir:match("([/\\])$") or "/"
 	if path:sub(1, #defaultDir):lower() == defaultDir:lower() then
 		local fileName = path:sub(#defaultDir + 1)
 		return "..." .. sep .. "Path of Exile 2" .. sep .. "BuildPlanner" .. (fileName ~= "" and sep .. fileName or "")
@@ -316,9 +344,9 @@ end
 function M.WriteFile(build, path, metadata, selection)
 	local json, err = M.Export(build, metadata, selection)
 	if not json then return nil, err end
-	-- Best-effort: ensure the target directory exists.
+	-- Create the target folder first if it's missing.
 	local dir = path:match("^(.*[/\\])")
-	if dir then MakeDir(dir) end
+	if dir then ensureDir(dir) end
 	local file = io.open(path, "w")
 	if not file then return nil, "Couldn't open the file for writing." end
 	file:write(json)
